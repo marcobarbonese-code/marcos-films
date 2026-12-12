@@ -1172,7 +1172,7 @@
   }
   .best-row:hover { border-color: var(--accent); }
   .best-poster {
-    width: 44px; aspect-ratio: 2/3;
+    width: 66px; aspect-ratio: 2/3;
     object-fit: cover;
     border-radius: 6px;
     flex-shrink: 0;
@@ -1180,6 +1180,8 @@
     display: block;
   }
   .best-info { min-width: 0; flex: 1; }
+  /* Lo scorrimento resta dentro la finestra aperta, senza trascinare lo sfondo */
+  #modal-overlay, #genre-grid, #year-grid, #sort-grid, #director-list, #best-list { overscroll-behavior: contain; }
   .best-title { font-size: 14px; font-weight: 500; line-height: 1.3; }
   .best-meta {
     font-size: 11px; color: var(--muted); margin-top: 2px;
@@ -1196,9 +1198,6 @@
   <div class="logo" id="header-logo">MARCO'S <span>FILMS</span></div>
   <div class="header-right">
     <div class="count-badge"><b id="count">0</b> <span id="count-label">film</span></div>
-    <button class="btn secondary" id="btn-best" onclick="openBestPopup()" title="The Best" style="padding:7px 9px">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-    </button>
     <button id="btn-theme" onclick="toggleTheme()" title="Cambia tema">
       <svg id="icon-dark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       <svg id="icon-light" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
@@ -1255,7 +1254,7 @@
   <div class="filter-row">
     <button class="btn secondary" onclick="openSortPopup()" id="btn-sort" style="padding:8px 12px;font-size:13px;gap:6px;display:inline-flex;align-items:center;flex:1">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="9" y1="18" x2="15" y2="18"/></svg>
-      <span id="btn-sort-label">Rif. ↑</span>
+      <span id="btn-sort-label">↑</span>
     </button>
     <button class="btn secondary" onclick="openGenrePopup()" id="btn-genre" style="padding:8px 12px;font-size:13px;gap:6px;display:inline-flex;align-items:center;flex:1">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
@@ -1268,6 +1267,9 @@
     <button class="btn secondary" onclick="openDirectorPopup()" id="btn-director" style="padding:8px 12px;font-size:13px;gap:6px;display:inline-flex;align-items:center;flex:1">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       <span>Registi</span>
+    </button>
+    <button class="btn secondary" id="btn-best" onclick="openBestPopup()" title="The Best" style="padding:8px 12px;display:inline-flex;align-items:center;flex:0 0 auto">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
     </button>
   </div>
 </div>
@@ -1329,6 +1331,10 @@
 <div id="best-popup" onclick="closeBestPopupIfOutside(event)">
   <div id="best-panel">
     <h3><span>The Best</span> <button onclick="closeBestPopup()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></h3>
+    <div class="director-panel-tabs" style="margin-top:8px">
+      <button class="director-tab active" id="btab-films" onclick="setBestTab('films')">Film</button>
+      <button class="director-tab" id="btab-cartoons" onclick="setBestTab('cartoons')">Cartoon</button>
+    </div>
     <div id="best-sub"></div>
     <div id="best-list"></div>
   </div>
@@ -1734,7 +1740,7 @@ async function switchMode(mode) {
   const btnS = document.getElementById('btn-sort');
   if (btnS) { btnS.style.borderColor = ''; btnS.style.color = ''; }
   const lblS = document.getElementById('btn-sort-label');
-  if (lblS) lblS.textContent = 'Rif. ↑';
+  if (lblS) lblS.textContent = '↑';
   activeSort = 'ref_asc';
 
   // Restore target mode state
@@ -2357,23 +2363,30 @@ function buildDirectorMap(films, label) {
   return map;
 }
 
+// Recupera il database di una collezione: prima dalla copia salvata sul dispositivo, altrimenti da Dropbox
+async function getDbBytesFor(mode) {
+  const s = MODES[mode];
+  if (!s.path) return null;
+  try {
+    const cached = await getCachedDB(mode);
+    if (cached && cached.data) return cached.data;
+    if (dropboxToken()) {
+      const res = await dbxFetch('https://content.dropboxapi.com/2/files/download', {
+        method: 'POST',
+        headers: { 'Dropbox-API-Arg': JSON.stringify({ path: s.path }) }
+      });
+      if (res.ok) return new Uint8Array(await res.arrayBuffer());
+    }
+  } catch(e) {}
+  return null;
+}
+
 // Per la classifica servono i registi di ENTRAMBE le collezioni, anche se ne hai aperta una sola.
 // Se l'altra non è in memoria, la leggo dalla cache del dispositivo (o da Dropbox) solo quando apri la classifica.
 async function loadDirectorsFor(mode) {
   const s = MODES[mode];
   if (s.db || (s.films && s.films.length) || (s.dirs && s.dirs.length) || !s.path) return false;
-  let bytes = null;
-  try {
-    const cached = await getCachedDB(mode);
-    if (cached && cached.data) bytes = cached.data;
-    else if (dropboxToken()) {
-      const res = await dbxFetch('https://content.dropboxapi.com/2/files/download', {
-        method: 'POST',
-        headers: { 'Dropbox-API-Arg': JSON.stringify({ path: s.path }) }
-      });
-      if (res.ok) bytes = new Uint8Array(await res.arrayBuffer());
-    }
-  } catch(e) {}
+  const bytes = await getDbBytesFor(mode);
   if (!bytes) return false;
   try {
     const tmp = new SQL.Database(bytes);
@@ -2500,9 +2513,77 @@ function renderDirectorList() {
 const BEST_RATING = 10;
 const BEST_FROM_YEAR = 2000;
 
-function openBestPopup() {
+let bestTab = 'films';          // scheda attiva nella classifica
+let _bestScroll = 0;            // posizione di scorrimento, per tornare allo stesso punto
+let _returnToBest = false;      // se true, chiudendo la scheda di un film si torna alla classifica
+const _bestLoading = { films: false, cartoons: false };
+
+function isBestWinner(f) {
+  return Number(f.rating) === BEST_RATING && Number(f.year) >= BEST_FROM_YEAR;
+}
+
+// Dati di una collezione per la classifica (null se non ancora disponibili)
+function bestSourceFor(mode) {
+  if (mode === currentMode) return { films: allFilms, posters: affiches };
+  const s = MODES[mode];
+  if (s.films && s.films.length) return { films: s.films, posters: s.affiches || {} };
+  if (s.best) return s.best;
+  return null;
+}
+
+// Legge solo titolo, anno, voto, registi e locandine dei film con voto 10 dell'altra collezione
+async function loadBestFor(mode) {
+  const s = MODES[mode];
+  if (s.best || s.db || (s.films && s.films.length) || !s.path) return false;
+  const bytes = await getDbBytesFor(mode);
+  if (!bytes) return false;
+  try {
+    const tmp = new SQL.Database(bytes);
+    const res = tmp.exec('SELECT ID, TitreVF, Annee, Note, Realisateurs FROM films');
+    const all = res.length ? res[0].values.map(r => ({
+      id: r[0], title: r[1] || '', year: r[2] || '', rating: r[3] || '', directors: r[4] || ''
+    })) : [];
+    const winners = all.filter(isBestWinner);
+    const posters = {};
+    try {
+      const ids = winners.map(f => Number(f.id)).filter(Number.isFinite);
+      if (ids.length) {
+        const pr = tmp.exec(`SELECT IDFilm, Affiche FROM affiches WHERE IDFilm IN (${ids.join(',')})`);
+        if (pr.length) pr[0].values.forEach(([id, data]) => {
+          if (data) posters[id] = URL.createObjectURL(new Blob([new Uint8Array(data)], { type: 'image/jpeg' }));
+        });
+      }
+    } catch(e) {}
+    tmp.close();
+    s.best = { films: winners, posters };
+    return true;
+  } catch(e) { return false; }
+}
+
+async function ensureBestData(mode) {
+  if (bestSourceFor(mode) || _bestLoading[mode]) return;
+  _bestLoading[mode] = true;
+  if (bestTab === mode) renderBestList();
+  await loadBestFor(mode);
+  _bestLoading[mode] = false;
+  if (document.getElementById('best-popup').classList.contains('open') && bestTab === mode) renderBestList();
+}
+
+// keepState = true: riapertura dopo la scheda di un film (stessa scheda e stessa posizione)
+function openBestPopup(keepState) {
+  if (keepState !== true) bestTab = currentMode;
   renderBestList();
   document.getElementById('best-popup').classList.add('open');
+  document.getElementById('best-list').scrollTop = keepState === true ? _bestScroll : 0;
+  ensureBestData('films');
+  ensureBestData('cartoons');
+}
+
+function setBestTab(tab) {
+  bestTab = tab;
+  document.getElementById('best-list').scrollTop = 0;
+  renderBestList();
+  ensureBestData(tab);
 }
 
 function closeBestPopup() {
@@ -2513,22 +2594,37 @@ function closeBestPopupIfOutside(e) {
   if (e.target === document.getElementById('best-popup')) closeBestPopup();
 }
 
-function openFilmFromBest(id) {
+async function openFilmFromBest(id, mode) {
+  _bestScroll = document.getElementById('best-list').scrollTop;
   closeBestPopup();
+  // Se il film è dell'altra collezione, passo prima a quella
+  if (mode && mode !== currentMode) await switchMode(mode);
+  _returnToBest = true;
   openFilm(id);
 }
 
 function renderBestList() {
-  const kind = currentMode === 'films' ? 'Film' : 'Cartoon';
-  const winners = allFilms.filter(f =>
-    Number(f.rating) === BEST_RATING && Number(f.year) >= BEST_FROM_YEAR);
-
-  document.getElementById('best-sub').textContent =
-    `${kind} · voto ${BEST_RATING} · dal ${BEST_FROM_YEAR} · ${winners.length} ${winners.length === 1 ? 'titolo' : 'titoli'}`;
-
+  const mode = bestTab;
+  const src = bestSourceFor(mode);
+  const sub = document.getElementById('best-sub');
   const list = document.getElementById('best-list');
+  document.getElementById('btab-films').classList.toggle('active', mode === 'films');
+  document.getElementById('btab-cartoons').classList.toggle('active', mode === 'cartoons');
+
+  const note = msg => `<div style="padding:20px;text-align:center;color:var(--muted);font-size:13px">${msg}</div>`;
+
+  if (!src) {
+    sub.textContent = '';
+    list.innerHTML = note(_bestLoading[mode] ? 'Caricamento...' : 'Questa collezione non è ancora disponibile su questo dispositivo');
+    return;
+  }
+
+  const winners = src.films.filter(isBestWinner);
+  sub.textContent =
+    `voto ${BEST_RATING} · dal ${BEST_FROM_YEAR} · ${winners.length} ${winners.length === 1 ? 'titolo' : 'titoli'}`;
+
   if (!winners.length) {
-    list.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted);font-size:13px">Nessun titolo con voto ${BEST_RATING} dal ${BEST_FROM_YEAR} in poi</div>`;
+    list.innerHTML = note(`Nessun titolo con voto ${BEST_RATING} dal ${BEST_FROM_YEAR} in poi`);
     return;
   }
 
@@ -2540,11 +2636,11 @@ function renderBestList() {
     const rows = byYear[y]
       .sort((a, b) => a.title.localeCompare(b.title))
       .map(f => {
-        const poster = affiches[f.id]
-          ? `<img class="best-poster" src="${affiches[f.id]}" alt="${esc(f.title)}" loading="lazy">`
+        const poster = src.posters[f.id]
+          ? `<img class="best-poster" src="${src.posters[f.id]}" alt="${esc(f.title)}" loading="lazy">`
           : `<div class="best-poster"></div>`;
         const dirs = f.directors.split(/[\r\n,]+/).map(d => d.trim()).filter(Boolean).join(', ');
-        return `<div class="best-row" onclick="openFilmFromBest(${f.id})">
+        return `<div class="best-row" onclick="openFilmFromBest(${f.id}, '${mode}')">
           ${poster}
           <div class="best-info">
             <div class="best-title">${esc(f.title)}</div>
@@ -2558,6 +2654,7 @@ function renderBestList() {
 
 function filterByDirectorAndClose(name) {
   closeDirectorPopup();
+  _returnToBest = false;
   closeModal();
   const search = document.getElementById('search');
   search.value = name;
@@ -2593,7 +2690,7 @@ function closeSortPopup() { document.getElementById('sort-popup').classList.remo
 function closeSortPopupIfOutside(e) { if (e.target === document.getElementById('sort-popup')) closeSortPopup(); }
 function setSort(value, label) {
   activeSort = value;
-  document.getElementById('btn-sort-label').textContent = label;
+  document.getElementById('btn-sort-label').textContent = label.replace(/^Rif\.\s*/, '');
   closeSortPopup();
   doSearch();
 }
@@ -3188,6 +3285,7 @@ function closeLightboxIfOutside(e) {
 })();
 
 function filterByDirector(name) {
+  _returnToBest = false;
   closeModal();
   const search = document.getElementById('search');
   search.value = name;
@@ -3200,6 +3298,8 @@ function filterByDirector(name) {
 // ──────────────────────────────────────────────
 function closeModal() {
   document.getElementById('modal-overlay').classList.remove('open');
+  // Se la scheda era stata aperta dalla classifica, si torna alla classifica
+  if (_returnToBest) { _returnToBest = false; openBestPopup(true); }
 }
 function closeModalIfOutside(e) {
   if (e.target === document.getElementById('modal-overlay')) closeModal();
@@ -3270,6 +3370,61 @@ applyTheme(localStorage.getItem('theme') || 'dark');
 // START
 // ──────────────────────────────────────────────
 init();
+
+// ── Tasto "indietro" del telefono: chiude la finestra aperta invece di uscire dall'app ──
+function closeTopOverlay() {
+  const order = [
+    ['delete-popup', closeDeletePopup],
+    ['password-popup', closePasswordPopup],
+    ['lightbox', closeLightbox],
+    ['browser-modal', closeBrowserModal],
+    ['rating-popup', closeRatingPopup],
+    ['best-popup', closeBestPopup],
+    ['genre-popup', closeGenrePopup],
+    ['year-popup', closeYearPopup],
+    ['director-popup', closeDirectorPopup],
+    ['sort-popup', closeSortPopup],
+    ['modal-overlay', closeModal]
+  ];
+  for (const [id, close] of order) {
+    const el = document.getElementById(id);
+    if (el && (id === 'browser-modal' || el.classList.contains('open'))) { close(); return true; }
+  }
+  return false;
+}
+
+// Tengo sempre una voce "di scorta" nella cronologia: il tasto indietro la consuma e io la ripristino.
+// (Il browser accetta nuove voci solo dopo un tocco dell'utente, quindi la creo al primo tocco.)
+let _histBuffer = false;
+function ensureHistoryBuffer() {
+  if (_histBuffer) return;
+  history.pushState({ buf: true }, '');
+  _histBuffer = true;
+}
+document.addEventListener('pointerdown', ensureHistoryBuffer, { passive: true });
+window.addEventListener('popstate', () => {
+  _histBuffer = false;
+  closeTopOverlay();
+  ensureHistoryBuffer();
+});
+
+// ── Con una finestra aperta, lo sfondo non scorre ──
+const _OVERLAY_IDS = ['modal-overlay', 'genre-popup', 'year-popup', 'sort-popup', 'director-popup',
+  'best-popup', 'rating-popup', 'password-popup', 'delete-popup', 'lightbox'];
+function syncScrollLock() {
+  const lock = _OVERLAY_IDS.some(id => document.getElementById(id)?.classList.contains('open'))
+    || !!document.getElementById('browser-modal');
+  document.documentElement.style.overflow = lock ? 'hidden' : '';
+  document.body.style.overflow = lock ? 'hidden' : '';
+}
+{
+  const obs = new MutationObserver(syncScrollLock);
+  _OVERLAY_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) obs.observe(el, { attributes: true, attributeFilter: ['class'] });
+  });
+  obs.observe(document.body, { childList: true }); // per la finestra "Scegli file", creata al volo
+}
 
 // Service worker: apertura anche offline (vedi sw.js)
 if ('serviceWorker' in navigator) {
