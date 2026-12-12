@@ -1531,7 +1531,7 @@ function dropboxLogout() {
   localStorage.removeItem('dbx_token_override');
   localStorage.removeItem(`dbx_rev_${currentMode}`);
   clearCachedDB(currentMode);
-  m().path = null; m().db = null; m().films = []; m().affiches = {};
+  m().path = null; m().db = null; m().films = []; m().dirs = []; m().affiches = {};
   localStorage.removeItem(`dbx_path_${currentMode}`);
   DB = null; allFilms = []; affiches = {};
   document.getElementById('grid').innerHTML = '';
@@ -1621,6 +1621,13 @@ async function init() {
 async function switchMode(mode) {
   if (mode === currentMode) return;
 
+  // Invia subito le modifiche in attesa, prima di cambiare collezione
+  if (_debounceTimer) {
+    clearTimeout(_debounceTimer);
+    _debounceTimer = null;
+    await saveToDropbox();
+  }
+
   // Save current DB state into current mode slot
   if (DB) {
     m().db = DB;
@@ -1653,7 +1660,7 @@ async function switchMode(mode) {
   DB = m().db;
   allFilms = m().films || [];
   affiches = m().affiches || {};
-  unsavedChanges = false;
+  unsavedChanges = isDirty(currentMode);
 
   applyModeUI();
   updateAuthUI();
@@ -1663,6 +1670,9 @@ async function switchMode(mode) {
     document.getElementById('fab').classList.remove('hidden');
     document.getElementById('sync-bar').classList.add('hidden');
     doSearch();
+    updateSaveBtn();
+    // Se in questa collezione restano modifiche non inviate, riprova ora
+    if (unsavedChanges && dropboxToken() && dropboxFilePath()) saveToDropbox();
   } else if (dropboxToken() && dropboxFilePath()) {
     document.getElementById('sync-bar').classList.add('hidden');
     await loadFileFromDropbox(dropboxFilePath());
@@ -1828,6 +1838,25 @@ async function loadFileFromDropbox(path) {
   try {
     const remoteRev = await getDropboxRev(path);
 
+    // Modifiche locali non ancora inviate: non vanno mai sovrascritte dalla versione remota
+    if (isDirty(currentMode)) {
+      if (!DB) {
+        localStorage.removeItem(dirtyKey(currentMode));
+      } else if (remoteRev && remoteRev === localRev) {
+        unsavedChanges = true;
+        updateSaveBtn();
+        setStatus('Invio delle modifiche in sospeso...', '');
+        await saveToDropbox();
+        return;
+      } else {
+        unsavedChanges = true;
+        updateSaveBtn();
+        setStatus('Il file su Dropbox è cambiato e hai modifiche locali non inviate. Non ho sovrascritto nulla: premi "Aggiorna" per scartare le tue modifiche e scaricare la versione online.', 'err');
+        setProgress(0);
+        return;
+      }
+    }
+
     if (remoteRev && remoteRev === localRev) {
       // Nessuna modifica: tutto ok
       setStatus('', '');
@@ -1852,6 +1881,13 @@ async function loadFileFromDropbox(path) {
     const buf = await res.arrayBuffer();
     const data = new Uint8Array(buf);
     setProgress(90);
+
+    // Se nel frattempo hai modificato qualcosa, non sostituire il database
+    if (unsavedChanges || isDirty(currentMode)) {
+      setStatus('Hai fatto modifiche durante il download: non le ho sovrascritte. Premi "Aggiorna" se vuoi scartarle e usare la versione online.', 'err');
+      setProgress(0);
+      return;
+    }
 
     if (remoteRev) {
       await setCachedDB(currentMode, remoteRev, data);
@@ -1894,6 +1930,11 @@ async function loadFileFromDropbox(path) {
 
 // Forza riscaricamento ignorando la cache (bottone "Aggiorna")
 async function forceSyncFromDropbox() {
+  if ((unsavedChanges || isDirty(currentMode)) &&
+      !confirm('Ci sono modifiche non ancora inviate a Dropbox. Aggiornando andranno perse. Continuare?')) return;
+  localStorage.removeItem(dirtyKey(currentMode));
+  unsavedChanges = false;
+  updateSaveBtn();
   localStorage.removeItem(`dbx_rev_${currentMode}`);
   await clearCachedDB(currentMode);
   const path = dropboxFilePath();
@@ -1907,13 +1948,24 @@ async function saveToDropbox() {
   if (!DB || !dropboxToken() || !dropboxFilePath()) {
     setStatus('Errore: nessun file associato', 'err'); return;
   }
+  // Un solo upload alla volta: se ce n'è uno in corso, ne accodo un altro
+  if (_dropboxSyncing) { _resaveQueued = true; return; }
+
+  // Fisso collezione, file, database e versione di QUESTO salvataggio
+  // (nel frattempo l'utente potrebbe cambiare scheda)
+  const mode = currentMode;
+  const savePath = dropboxFilePath();
+  const saveDb = DB;
+  const baseRev = localStorage.getItem(`dbx_rev_${mode}`);
+  const seqAtStart = _editSeq[mode];
+
   setStatus('Salvataggio su Dropbox...', '');
   setProgress(20);
   document.getElementById('btn-save').disabled = true;
   _dropboxSyncing = true;
 
   try {
-    const data = DB.export();
+    const data = saveDb.export();
     const blob = new Blob([data], { type: 'application/octet-stream' });
 
     setProgress(40);
@@ -1922,8 +1974,9 @@ async function saveToDropbox() {
       headers: {
         'Content-Type': 'application/octet-stream',
         'Dropbox-API-Arg': JSON.stringify({
-          path: dropboxFilePath(),
-          mode: 'overwrite',
+          path: savePath,
+          // 'update' + rev: se qualcun altro ha modificato il file, Dropbox rifiuta invece di sovrascrivere
+          mode: baseRev ? { '.tag': 'update', 'update': baseRev } : 'overwrite',
           autorename: false,
           mute: false
         })
@@ -1941,17 +1994,21 @@ async function saveToDropbox() {
     }
 
     // Aggiorna il rev in cache con il nuovo valore restituito da Dropbox
+    const noNewEdits = (_editSeq[mode] === seqAtStart);
     try {
       if (resJson.rev) {
-        await setCachedDB(currentMode, resJson.rev, new Uint8Array(data));
-        localStorage.setItem(`dbx_rev_${currentMode}`, resJson.rev);
+        localStorage.setItem(`dbx_rev_${mode}`, resJson.rev);
+        if (noNewEdits) await setCachedDB(mode, resJson.rev, new Uint8Array(data));
+        else await saveToLocalCache(mode, saveDb); // ci sono modifiche più recenti: salva quelle
       }
     } catch(e2) {}
 
     setProgress(100);
     setStatus('Salvato su Dropbox!', 'ok');
-    unsavedChanges = false;
-    updateSaveBtn();
+    if (noNewEdits) {
+      localStorage.removeItem(dirtyKey(mode));
+      if (currentMode === mode) { unsavedChanges = false; updateSaveBtn(); }
+    }
     setTimeout(() => setProgress(0), 800);
   } catch(e) {
     setProgress(0);
@@ -1961,6 +2018,8 @@ async function saveToDropbox() {
       if (confirm('Il token Dropbox è scaduto. Vuoi inserire un nuovo token adesso?')) {
         renewDropboxToken();
       }
+    } else if (e.message.includes('conflict')) {
+      setStatus('Il file su Dropbox è stato modificato da un altro dispositivo: per non perdere dati non l\'ho sovrascritto. Premi "Aggiorna" per scaricare la versione online (le modifiche locali verranno scartate).', 'err');
     } else {
       setStatus('Salvataggio fallito: ' + e.message, 'err');
     }
@@ -1968,22 +2027,32 @@ async function saveToDropbox() {
   }
   _dropboxSyncing = false;
   document.getElementById('btn-save').disabled = false;
+  // Se durante l'upload sono arrivate altre modifiche, invia anche quelle
+  if (_resaveQueued) {
+    _resaveQueued = false;
+    if (currentMode === mode && unsavedChanges) saveToDropbox();
+  }
 }
 
 // ──────────────────────────────────────────────
 // SMART SAVE: cache locale immediata + Dropbox in background
 // ──────────────────────────────────────────────
 let _dropboxSyncing = false;
+let _resaveQueued = false;
 let _debounceTimer = null;
+// Contatore modifiche per collezione + flag "modifiche non ancora inviate" (sopravvive alla chiusura dell'app)
+const _editSeq = { films: 0, cartoons: 0 };
+function dirtyKey(mode) { return `dbx_dirty_${mode}`; }
+function isDirty(mode) { return localStorage.getItem(dirtyKey(mode)) === '1'; }
 
 // Salva subito in IndexedDB (millisecondi, nessuna rete)
-async function saveToLocalCache() {
-  if (!DB) return;
+async function saveToLocalCache(mode = currentMode, db = DB) {
+  if (!db) return;
   try {
-    const data = DB.export();
-    const revKey = `dbx_rev_${currentMode}`;
+    const data = db.export();
+    const revKey = `dbx_rev_${mode}`;
     const rev = localStorage.getItem(revKey) || 'local_' + Date.now();
-    await setCachedDB(currentMode, rev, new Uint8Array(data));
+    await setCachedDB(mode, rev, new Uint8Array(data));
   } catch(e) {
     console.warn('saveToLocalCache error:', e);
   }
@@ -1993,8 +2062,10 @@ async function saveToLocalCache() {
 function smartSave() {
   saveToLocalCache();
   unsavedChanges = true;
+  _editSeq[currentMode]++;
   updateSaveBtn();
   if (dropboxToken() && dropboxFilePath()) {
+    localStorage.setItem(dirtyKey(currentMode), '1');
     if (_debounceTimer) clearTimeout(_debounceTimer);
     _debounceTimer = setTimeout(() => {
       _debounceTimer = null;
@@ -2079,6 +2150,7 @@ function loadFilms() {
       // Find "Riferimento" column — try common names
       const candidates = ['Ref', 'Reference', 'Riferimento', 'Numero', 'NumRef', 'Rfr'];
       refCol = candidates.find(c => names.includes(c)) || null;
+      window._refCol = refCol;
     }
   } catch(e) {}
 
@@ -2204,10 +2276,46 @@ function buildDirectorMap(films, label) {
   return map;
 }
 
-function openDirectorPopup() {
+// Per la classifica servono i registi di ENTRAMBE le collezioni, anche se ne hai aperta una sola.
+// Se l'altra non è in memoria, la leggo dalla cache del dispositivo (o da Dropbox) solo quando apri la classifica.
+async function loadDirectorsFor(mode) {
+  const s = MODES[mode];
+  if (s.db || (s.films && s.films.length) || (s.dirs && s.dirs.length) || !s.path) return false;
+  let bytes = null;
+  try {
+    const cached = await getCachedDB(mode);
+    if (cached && cached.data) bytes = cached.data;
+    else if (dropboxToken()) {
+      const res = await dbxFetch('https://content.dropboxapi.com/2/files/download', {
+        method: 'POST',
+        headers: { 'Dropbox-API-Arg': JSON.stringify({ path: s.path }) }
+      });
+      if (res.ok) bytes = new Uint8Array(await res.arrayBuffer());
+    }
+  } catch(e) {}
+  if (!bytes) return false;
+  try {
+    const tmp = new SQL.Database(bytes);
+    const res = tmp.exec('SELECT Realisateurs FROM films');
+    s.dirs = res.length ? res[0].values.map(r => ({ directors: r[0] || '' })) : [];
+    tmp.close();
+    return s.dirs.length > 0;
+  } catch(e) { return false; }
+}
+
+// Film di una collezione per la classifica: quella aperta usa sempre i dati aggiornati
+function directorsOf(mode) {
+  if (mode === currentMode) return allFilms;
+  const s = MODES[mode];
+  return (s.films && s.films.length) ? s.films : (s.dirs || []);
+}
+
+async function openDirectorPopup() {
   document.getElementById('director-search').value = '';
-  setDirectorTab(directorTab, true);
+  setDirectorTab(directorTab);
   document.getElementById('director-popup').classList.add('open');
+  const other = currentMode === 'films' ? 'cartoons' : 'films';
+  if (await loadDirectorsFor(other)) renderDirectorList();
 }
 
 function closeDirectorPopup() {
@@ -2229,8 +2337,8 @@ function setDirectorTab(tab, skipRender) {
 function renderDirectorList() {
   const query = (document.getElementById('director-search').value || '').toLowerCase().trim();
 
-  const filmsData    = MODES.films.films    || (currentMode === 'films'    ? allFilms : []);
-  const cartoonsData = MODES.cartoons.films || (currentMode === 'cartoons' ? allFilms : []);
+  const filmsData    = directorsOf('films');
+  const cartoonsData = directorsOf('cartoons');
 
   const filmsMap    = buildDirectorMap(filmsData, 'films');
   const cartoonsMap = buildDirectorMap(cartoonsData, 'cartoons');
@@ -2614,8 +2722,15 @@ function openAddModal() {
   });
 }
 
+// Prossimo numero di riferimento libero (massimo attuale + 1) per i film nuovi
+function nextRefNumber() {
+  const max = allFilms.reduce((m, f) => Math.max(m, Number(f.ref) || 0), 0);
+  return String(max + 1);
+}
+
 function showForm(f) {
   const v = f || {};
+  const refVal = f ? (v.ref || '') : (window._refCol ? nextRefNumber() : '');
   document.getElementById('modal-content').innerHTML = `
     <div class="modal-body" style="padding-top:24px">
       <div class="modal-title" style="margin-bottom:20px">${f ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg> Modifica film' : '+ Nuovo film'}</div>
@@ -2629,6 +2744,10 @@ function showForm(f) {
           <input class="form-input" id="f-titleOrig" value="${esc(v.titleOrig||'')}" placeholder="Titolo VO">
         </div>
       </div>
+      ${window._refCol ? `<div class="form-group">
+        <label class="form-label">N° Rif.</label>
+        <input class="form-input" id="f-ref" inputmode="numeric" value="${esc(refVal)}" placeholder="N°">
+      </div>` : ''}
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">Anno</label>
@@ -2686,6 +2805,11 @@ async function saveFilm() {
     Synopsis: gv('f-synopsis'), Pays: gv('f-country'), Support: gv('f-support'),
     DateHeureMAJ: new Date().toISOString()
   };
+  // Numero di riferimento: scritto nella colonna del database trovata all'apertura
+  if (window._refCol) {
+    const r = gv('f-ref').trim();
+    vals[window._refCol] = r === '' ? null : (/^\d+$/.test(r) ? Number(r) : r);
+  }
 
   try {
     if (currentEditId) {
@@ -3003,6 +3127,13 @@ applyTheme(localStorage.getItem('theme') || 'dark');
 // START
 // ──────────────────────────────────────────────
 init();
+
+// Service worker: apertura anche offline (vedi sw.js)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service worker non registrato:', err));
+  });
+}
 </script>
 </body>
 </html>
