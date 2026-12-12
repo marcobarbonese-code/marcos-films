@@ -1260,7 +1260,7 @@
   <div class="filter-row">
     <button class="btn secondary" onclick="openSortPopup()" id="btn-sort" style="padding:8px 12px;font-size:13px;gap:6px;display:inline-flex;align-items:center;flex:1">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="9" y1="18" x2="15" y2="18"/></svg>
-      <span id="btn-sort-label">↑</span>
+      <span id="btn-sort-label">Casuale</span>
     </button>
     <button class="btn secondary" onclick="openGenrePopup()" id="btn-genre" style="padding:8px 12px;font-size:13px;gap:6px;display:inline-flex;align-items:center;flex:1">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
@@ -1750,8 +1750,8 @@ async function switchMode(mode) {
   const btnS = document.getElementById('btn-sort');
   if (btnS) { btnS.style.borderColor = ''; btnS.style.color = ''; }
   const lblS = document.getElementById('btn-sort-label');
-  if (lblS) lblS.textContent = '↑';
-  activeSort = 'ref_asc';
+  if (lblS) lblS.textContent = 'Casuale';
+  activeSort = 'random';
 
   // Restore target mode state
   DB = m().db;
@@ -2734,7 +2734,17 @@ function filterByDirectorAndClose(name) {
 // ──────────────────────────────────────────────
 // SORT POPUP
 // ──────────────────────────────────────────────
+// Ordine casuale: ogni film riceve un numero a caso, fissato per tutta la sessione
+// (così l'ordine non cambia mentre cerchi o modifichi); si rimescola scegliendo di nuovo "Casuale"
+let _randomOrders = { films: new Map(), cartoons: new Map() };
+function randomKey(f) {
+  const map = _randomOrders[currentMode];
+  if (!map.has(f.id)) map.set(f.id, Math.random());
+  return map.get(f.id);
+}
+
 const SORT_OPTIONS = [
+  { value: 'random',     label: 'Casuale' },
   { value: 'ref_asc',    label: 'Rif. ↑' },
   { value: 'ref_desc',   label: 'Rif. ↓' },
   { value: 'title',      label: 'A-Z' },
@@ -2742,7 +2752,7 @@ const SORT_OPTIONS = [
   { value: 'year_asc',   label: 'Anno ↑' },
   { value: 'rating',     label: 'Voto ↓' },
 ];
-let activeSort = 'ref_asc';
+let activeSort = 'random';
 let filterUnseen = false;
 
 function openSortPopup() {
@@ -2756,6 +2766,7 @@ function closeSortPopup() { document.getElementById('sort-popup').classList.remo
 function closeSortPopupIfOutside(e) { if (e.target === document.getElementById('sort-popup')) closeSortPopup(); }
 function setSort(value, label) {
   activeSort = value;
+  if (value === 'random') _randomOrders[currentMode] = new Map(); // nuovo rimescolamento
   document.getElementById('btn-sort-label').textContent = label.replace(/^Rif\.\s*/, '');
   closeSortPopup();
   doSearch();
@@ -2821,6 +2832,7 @@ function doSearch() {
   });
 
   filtered.sort((a, b) => {
+    if (sort === 'random')   return randomKey(a) - randomKey(b);
     if (sort === 'ref_asc')  return (Number(a.ref)||0) - (Number(b.ref)||0);
     if (sort === 'ref_desc') return (Number(b.ref)||0) - (Number(a.ref)||0);
     if (sort === 'title') return a.title.localeCompare(b.title);
@@ -2843,7 +2855,7 @@ function renderCarousel() {
   const countEl = document.getElementById('carousel-count');
 
   // Show carousel only when not in filterUnseen mode and there are unseen films
-  const unseen = allFilms.filter(f => !f.seen);
+  const unseen = allFilms.filter(f => !f.seen).sort((a, b) => randomKey(a) - randomKey(b));
 
   if (filterUnseen || unseen.length === 0) {
     wrap.classList.remove('visible');
