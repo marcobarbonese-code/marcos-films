@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Marco's Films</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
@@ -1116,6 +1117,74 @@
     background: none; border: none; color: var(--muted);
     cursor: pointer; display: flex; align-items: center;
   }
+  /* ── THE BEST POPUP ── */
+  #best-popup {
+    display: none;
+    position: fixed; inset: 0; z-index: 250;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    align-items: flex-end; justify-content: center;
+  }
+  #best-popup.open { display: flex; }
+  #best-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px 18px 0 0;
+    width: 100%; max-width: 520px;
+    padding: 20px 16px 32px;
+    animation: slideUp .22s ease;
+    display: flex; flex-direction: column;
+    max-height: 82vh;
+  }
+  #best-panel h3 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px; letter-spacing: 1px;
+    margin-bottom: 4px;
+    display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0;
+  }
+  #best-panel h3 button {
+    background: none; border: none; color: var(--muted);
+    cursor: pointer; display: flex; align-items: center;
+  }
+  #best-sub {
+    font-size: 12px; color: var(--muted);
+    margin-bottom: 12px; flex-shrink: 0;
+  }
+  #best-list { overflow-y: auto; flex: 1; }
+  .best-year {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px; letter-spacing: 1px;
+    color: var(--accent);
+    margin: 14px 0 6px;
+  }
+  .best-year:first-child { margin-top: 0; }
+  .best-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    cursor: pointer;
+    margin-bottom: 6px;
+    transition: border-color .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .best-row:hover { border-color: var(--accent); }
+  .best-poster {
+    width: 44px; aspect-ratio: 2/3;
+    object-fit: cover;
+    border-radius: 6px;
+    flex-shrink: 0;
+    background: var(--card);
+    display: block;
+  }
+  .best-info { min-width: 0; flex: 1; }
+  .best-title { font-size: 14px; font-weight: 500; line-height: 1.3; }
+  .best-meta {
+    font-size: 11px; color: var(--muted); margin-top: 2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
 </style>
 </head>
 <body>
@@ -1127,6 +1196,9 @@
   <div class="logo" id="header-logo">MARCO'S <span>FILMS</span></div>
   <div class="header-right">
     <div class="count-badge"><b id="count">0</b> <span id="count-label">film</span></div>
+    <button class="btn secondary" id="btn-best" onclick="openBestPopup()" title="The Best" style="padding:7px 9px">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+    </button>
     <button id="btn-theme" onclick="toggleTheme()" title="Cambia tema">
       <svg id="icon-dark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       <svg id="icon-light" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
@@ -1250,6 +1322,15 @@
       <input id="director-search" type="text" placeholder="Cerca regista..." oninput="renderDirectorList()">
     </div>
     <div id="director-list"></div>
+  </div>
+</div>
+
+<!-- THE BEST POPUP -->
+<div id="best-popup" onclick="closeBestPopupIfOutside(event)">
+  <div id="best-panel">
+    <h3><span>The Best</span> <button onclick="closeBestPopup()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></h3>
+    <div id="best-sub"></div>
+    <div id="best-list"></div>
   </div>
 </div>
 
@@ -2410,6 +2491,68 @@ function renderDirectorList() {
       <span class="director-name">${esc(d.name)}</span>
       <span class="director-badges">${badges}</span>
     </div>`;
+  }).join('');
+}
+
+// ──────────────────────────────────────────────
+// THE BEST — il miglior film di ogni anno (voto 10, dal 2000 in poi)
+// ──────────────────────────────────────────────
+const BEST_RATING = 10;
+const BEST_FROM_YEAR = 2000;
+
+function openBestPopup() {
+  renderBestList();
+  document.getElementById('best-popup').classList.add('open');
+}
+
+function closeBestPopup() {
+  document.getElementById('best-popup').classList.remove('open');
+}
+
+function closeBestPopupIfOutside(e) {
+  if (e.target === document.getElementById('best-popup')) closeBestPopup();
+}
+
+function openFilmFromBest(id) {
+  closeBestPopup();
+  openFilm(id);
+}
+
+function renderBestList() {
+  const kind = currentMode === 'films' ? 'Film' : 'Cartoon';
+  const winners = allFilms.filter(f =>
+    Number(f.rating) === BEST_RATING && Number(f.year) >= BEST_FROM_YEAR);
+
+  document.getElementById('best-sub').textContent =
+    `${kind} · voto ${BEST_RATING} · dal ${BEST_FROM_YEAR} · ${winners.length} ${winners.length === 1 ? 'titolo' : 'titoli'}`;
+
+  const list = document.getElementById('best-list');
+  if (!winners.length) {
+    list.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted);font-size:13px">Nessun titolo con voto ${BEST_RATING} dal ${BEST_FROM_YEAR} in poi</div>`;
+    return;
+  }
+
+  const byYear = {};
+  winners.forEach(f => { (byYear[Number(f.year)] = byYear[Number(f.year)] || []).push(f); });
+  const years = Object.keys(byYear).map(Number).sort((a, b) => b - a);
+
+  list.innerHTML = years.map(y => {
+    const rows = byYear[y]
+      .sort((a, b) => a.title.localeCompare(b.title))
+      .map(f => {
+        const poster = affiches[f.id]
+          ? `<img class="best-poster" src="${affiches[f.id]}" alt="${esc(f.title)}" loading="lazy">`
+          : `<div class="best-poster"></div>`;
+        const dirs = f.directors.split(/[\r\n,]+/).map(d => d.trim()).filter(Boolean).join(', ');
+        return `<div class="best-row" onclick="openFilmFromBest(${f.id})">
+          ${poster}
+          <div class="best-info">
+            <div class="best-title">${esc(f.title)}</div>
+            <div class="best-meta">${esc(dirs)}</div>
+          </div>
+        </div>`;
+      }).join('');
+    return `<div class="best-year">${y}</div>${rows}`;
   }).join('');
 }
 
