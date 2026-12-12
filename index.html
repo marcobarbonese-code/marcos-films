@@ -1182,6 +1182,12 @@
   .best-info { min-width: 0; flex: 1; }
   /* Lo scorrimento resta dentro la finestra aperta, senza trascinare lo sfondo */
   #modal-overlay, #genre-grid, #year-grid, #sort-grid, #director-list, #best-list { overscroll-behavior: contain; }
+  .best-badge {
+    flex-shrink: 0;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px; line-height: 1;
+    color: var(--accent);
+  }
   .best-title { font-size: 14px; font-weight: 500; line-height: 1.3; }
   .best-meta {
     font-size: 11px; color: var(--muted); margin-top: 2px;
@@ -1333,7 +1339,11 @@
     <h3><span>The Best</span> <button onclick="closeBestPopup()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></h3>
     <div class="director-panel-tabs" style="margin-top:8px">
       <button class="director-tab active" id="btab-films" onclick="setBestTab('films')">Film</button>
-      <button class="director-tab" id="btab-cartoons" onclick="setBestTab('cartoons')">Cartoon</button>
+      <button class="director-tab" id="btab-italian" onclick="setBestTab('italian')">Italiani</button>
+    </div>
+    <div class="search-pills" id="best-filter" style="display:none;margin-bottom:10px;flex-shrink:0">
+      <span class="pill active" id="bf-all" onclick="setBestFilter('all')">Tutti</span>
+      <span class="pill" id="bf-best" onclick="setBestFilter('best')">Best 9-10</span>
     </div>
     <div id="best-sub"></div>
     <div id="best-list"></div>
@@ -2513,13 +2523,34 @@ function renderDirectorList() {
 const BEST_RATING = 10;
 const BEST_FROM_YEAR = 2000;
 
-let bestTab = 'films';          // scheda attiva nella classifica
+// Classifica "Italiani": elenca tutti i film con "Italiano" tra le lingue.
+// Il filtro "Best" tiene solo quelli con voto da 9 a 10 usciti dal 2000 in poi.
+const ITALIAN_BEST_MIN_RATING = 9;
+const ITALIAN_BEST_FROM_YEAR = 2000;
+
+let bestTab = 'films';          // scheda attiva: 'films' | 'italian'
+let bestFilter = 'all';         // nella scheda Italiani: 'all' | 'best'
 let _bestScroll = 0;            // posizione di scorrimento, per tornare allo stesso punto
 let _returnToBest = false;      // se true, chiudendo la scheda di un film si torna alla classifica
 const _bestLoading = { films: false, cartoons: false };
 
-function isBestWinner(f) {
+function splitList(s) {
+  return String(s || '').split(/[,;\/\r\n]+/).map(x => x.trim()).filter(Boolean);
+}
+
+// Un film è "italiano" se tra le sue lingue c'è la voce "Italiano" (inserita a mano nel database)
+function isItalianFilm(f) {
+  return splitList(f.languages).some(l => l.toLowerCase() === 'italiano');
+}
+
+function inFilmTab(f) {
   return Number(f.rating) === BEST_RATING && Number(f.year) >= BEST_FROM_YEAR;
+}
+
+function inItalianTab(f) {
+  if (!isItalianFilm(f)) return false;
+  if (bestFilter !== 'best') return true;
+  return Number(f.rating) >= ITALIAN_BEST_MIN_RATING && (Number(f.year) || 0) >= ITALIAN_BEST_FROM_YEAR;
 }
 
 // Dati di una collezione per la classifica (null se non ancora disponibili)
@@ -2531,7 +2562,7 @@ function bestSourceFor(mode) {
   return null;
 }
 
-// Legge solo titolo, anno, voto, registi e locandine dei film con voto 10 dell'altra collezione
+// Legge solo i dati utili alla classifica (titolo, anno, voto, registi, lingue, paesi, locandine) dei film con voto alto
 async function loadBestFor(mode) {
   const s = MODES[mode];
   if (s.best || s.db || (s.films && s.films.length) || !s.path) return false;
@@ -2539,11 +2570,14 @@ async function loadBestFor(mode) {
   if (!bytes) return false;
   try {
     const tmp = new SQL.Database(bytes);
-    const res = tmp.exec('SELECT ID, TitreVF, Annee, Note, Realisateurs FROM films');
+    const res = tmp.exec('SELECT ID, TitreVF, Annee, Note, Realisateurs, Langues, Pays FROM films');
     const all = res.length ? res[0].values.map(r => ({
-      id: r[0], title: r[1] || '', year: r[2] || '', rating: r[3] || '', directors: r[4] || ''
+      id: r[0], title: r[1] || '', year: r[2] || '', rating: r[3] || '', directors: r[4] || '',
+      languages: r[5] || '', country: r[6] || ''
     })) : [];
-    const winners = all.filter(isBestWinner);
+    const minRating = Math.min(BEST_RATING, ITALIAN_BEST_MIN_RATING);
+    // Servono i film con voto alto (per Film e Best) e tutti quelli marcati Italiano
+    const winners = all.filter(f => Number(f.rating) >= minRating || isItalianFilm(f));
     const posters = {};
     try {
       const ids = winners.map(f => Number(f.id)).filter(Number.isFinite);
@@ -2563,15 +2597,16 @@ async function loadBestFor(mode) {
 async function ensureBestData(mode) {
   if (bestSourceFor(mode) || _bestLoading[mode]) return;
   _bestLoading[mode] = true;
-  if (bestTab === mode) renderBestList();
+  const isOpen = () => document.getElementById('best-popup').classList.contains('open');
+  if (isOpen()) renderBestList();
   await loadBestFor(mode);
   _bestLoading[mode] = false;
-  if (document.getElementById('best-popup').classList.contains('open') && bestTab === mode) renderBestList();
+  if (isOpen()) renderBestList();
 }
 
 // keepState = true: riapertura dopo la scheda di un film (stessa scheda e stessa posizione)
 function openBestPopup(keepState) {
-  if (keepState !== true) bestTab = currentMode;
+  if (keepState !== true) bestTab = 'films';
   renderBestList();
   document.getElementById('best-popup').classList.add('open');
   document.getElementById('best-list').scrollTop = keepState === true ? _bestScroll : 0;
@@ -2583,7 +2618,12 @@ function setBestTab(tab) {
   bestTab = tab;
   document.getElementById('best-list').scrollTop = 0;
   renderBestList();
-  ensureBestData(tab);
+}
+
+function setBestFilter(filter) {
+  bestFilter = filter;
+  document.getElementById('best-list').scrollTop = 0;
+  renderBestList();
 }
 
 function closeBestPopup() {
@@ -2604,51 +2644,77 @@ async function openFilmFromBest(id, mode) {
 }
 
 function renderBestList() {
-  const mode = bestTab;
-  const src = bestSourceFor(mode);
+  const tab = bestTab;
   const sub = document.getElementById('best-sub');
   const list = document.getElementById('best-list');
-  document.getElementById('btab-films').classList.toggle('active', mode === 'films');
-  document.getElementById('btab-cartoons').classList.toggle('active', mode === 'cartoons');
+  document.getElementById('btab-films').classList.toggle('active', tab === 'films');
+  document.getElementById('btab-italian').classList.toggle('active', tab === 'italian');
+  // Il filtro Tutti / Best compare solo nella scheda Italiani
+  document.getElementById('best-filter').style.display = tab === 'italian' ? 'flex' : 'none';
+  document.getElementById('bf-all').classList.toggle('active', bestFilter === 'all');
+  document.getElementById('bf-best').classList.toggle('active', bestFilter === 'best');
 
   const note = msg => `<div style="padding:20px;text-align:center;color:var(--muted);font-size:13px">${msg}</div>`;
 
-  if (!src) {
+  // La classifica è unica: unisce i film di entrambe le collezioni
+  const parts = ['films', 'cartoons']
+    .map(m => ({ mode: m, src: bestSourceFor(m) }))
+    .filter(p => p.src);
+  const loading = _bestLoading.films || _bestLoading.cartoons;
+
+  if (!parts.length) {
     sub.textContent = '';
-    list.innerHTML = note(_bestLoading[mode] ? 'Caricamento...' : 'Questa collezione non è ancora disponibile su questo dispositivo');
+    list.innerHTML = note(loading ? 'Caricamento...' : 'Nessuna collezione disponibile su questo dispositivo');
     return;
   }
 
-  const winners = src.films.filter(isBestWinner);
-  sub.textContent =
-    `voto ${BEST_RATING} · dal ${BEST_FROM_YEAR} · ${winners.length} ${winners.length === 1 ? 'titolo' : 'titoli'}`;
+  const pick = tab === 'italian' ? inItalianTab : inFilmTab;
+  const items = [];
+  parts.forEach(p => p.src.films.forEach(f => {
+    if (pick(f)) items.push({ f, mode: p.mode, posters: p.src.posters });
+  }));
 
-  if (!winners.length) {
-    list.innerHTML = note(`Nessun titolo con voto ${BEST_RATING} dal ${BEST_FROM_YEAR} in poi`);
+  const rule = tab === 'italian'
+    ? (bestFilter === 'best'
+        ? `italiani best · voto ${ITALIAN_BEST_MIN_RATING}-${BEST_RATING} · dal ${ITALIAN_BEST_FROM_YEAR}`
+        : 'tutti i film marcati Italiano')
+    : `voto ${BEST_RATING} · dal ${BEST_FROM_YEAR}`;
+  sub.textContent =
+    `${rule} · ${items.length} ${items.length === 1 ? 'titolo' : 'titoli'}${loading ? ' · caricamento...' : ''}`;
+
+  if (!items.length) {
+    list.innerHTML = note('Nessun titolo trovato');
     return;
   }
 
   const byYear = {};
-  winners.forEach(f => { (byYear[Number(f.year)] = byYear[Number(f.year)] || []).push(f); });
+  items.forEach(it => {
+    const y = Number(it.f.year) || 0;
+    (byYear[y] = byYear[y] || []).push(it);
+  });
   const years = Object.keys(byYear).map(Number).sort((a, b) => b - a);
 
   list.innerHTML = years.map(y => {
     const rows = byYear[y]
-      .sort((a, b) => a.title.localeCompare(b.title))
-      .map(f => {
-        const poster = src.posters[f.id]
-          ? `<img class="best-poster" src="${src.posters[f.id]}" alt="${esc(f.title)}" loading="lazy">`
+      .sort((a, b) =>
+        (tab === 'italian' ? Number(b.f.rating) - Number(a.f.rating) : 0) || a.f.title.localeCompare(b.f.title))
+      .map(({ f, mode, posters }) => {
+        const poster = posters[f.id]
+          ? `<img class="best-poster" src="${posters[f.id]}" alt="${esc(f.title)}" loading="lazy">`
           : `<div class="best-poster"></div>`;
         const dirs = f.directors.split(/[\r\n,]+/).map(d => d.trim()).filter(Boolean).join(', ');
+        const meta = [dirs, mode === 'cartoons' ? 'Cartoon' : ''].filter(Boolean).join(' · ');
+        const badge = tab === 'italian' && Number(f.rating) > 0 ? `<span class="best-badge">${Number(f.rating)}</span>` : '';
         return `<div class="best-row" onclick="openFilmFromBest(${f.id}, '${mode}')">
           ${poster}
           <div class="best-info">
             <div class="best-title">${esc(f.title)}</div>
-            <div class="best-meta">${esc(dirs)}</div>
+            <div class="best-meta">${esc(meta)}</div>
           </div>
+          ${badge}
         </div>`;
       }).join('');
-    return `<div class="best-year">${y}</div>${rows}`;
+    return `<div class="best-year">${y || '—'}</div>${rows}`;
   }).join('');
 }
 
